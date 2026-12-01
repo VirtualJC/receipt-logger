@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Receipt & Expense Logger</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Phosphor Icons for clean iconography -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            },
+            surface: {
+              900: '#0f172a',
+              850: '#131d33',
+              800: '#1e293b',
+              700: '#334155',
+              600: '#475569'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth mobile scrolling & touch feedback */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: auto;
+    }
+    /* Hide scrollbars for a clean app feel */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-surface-900 text-slate-100 font-sans min-h-screen flex flex-col justify-between selection:bg-brand-500 selection:text-black">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-surface-900/90 backdrop-blur-md border-b border-surface-800 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center space-x-2">
+      <div class="w-8 h-8 rounded-xl bg-brand-500/20 border border-brand-500/30 flex items-center justify-center text-brand-500">
+        <i class="ph-bold ph-receipt text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-base font-bold tracking-tight leading-tight">Expense Logger</h1>
+        <p class="text-[10px] text-slate-400">Offline • S26U Ready</p>
+      </div>
+    </div>
+    
+    <div class="flex items-center space-x-2">
+      <button id="viewHistoryBtn" onclick="toggleHistoryModal(true)" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-medium text-slate-200 border border-surface-700 flex items-center space-x-1.5 transition active:scale-95">
+        <i class="ph-bold ph-clock-counter-clockwise text-brand-500"></i>
+        <span>Logs (<span id="logBadgeCount">0</span>)</span>
+      </button>
+      <button onclick="exportCSV()" title="Export CSV" class="p-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 border border-surface-700 active:scale-95">
+        <i class="ph-bold ph-file-csv text-base text-emerald-400"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Logging Form -->
+  <main class="flex-1 w-full max-w-md mx-auto p-4 space-y-4 pb-24 overflow-y-auto">
+
+    <!-- 1. PHOTO OF RECEIPT -->
+    <section class="bg-surface-850 border border-surface-800 rounded-2xl p-3.5 shadow-sm">
+      <div class="flex items-center justify-between mb-2.5">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+          <span>1. Receipt Photo</span>
+        </label>
+        <span id="photoStatusText" class="text-[11px] text-slate-500">Optional</span>
+      </div>
+
+      <!-- Hidden standard camera input -->
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptSelected(event)">
+
+      <!-- Empty state / Take Photo Button -->
+      <div id="photoPlaceholder" onclick="triggerCamera()" class="border-2 border-dashed border-surface-700 hover:border-brand-500/60 rounded-xl p-5 flex flex-col items-center justify-center cursor-pointer bg-surface-900/50 hover:bg-surface-800/40 transition group">
+        <div class="w-12 h-12 rounded-full bg-surface-800 group-hover:bg-brand-500/20 text-slate-300 group-hover:text-brand-500 flex items-center justify-center mb-2 transition">
+          <i class="ph-bold ph-camera text-2xl"></i>
+        </div>
+        <span class="text-sm font-semibold text-slate-200">Take Photo or Attach</span>
+        <span class="text-[11px] text-slate-400 mt-0.5">Captures high-res receipt image</span>
+      </div>
+
+      <!-- Live Thumbnail Preview -->
+      <div id="photoPreviewContainer" class="hidden relative rounded-xl overflow-hidden border border-surface-700 bg-black">
+        <img id="receiptPreviewImg" src="" alt="Receipt Preview" class="w-full max-h-56 object-contain">
+        <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-2.5 flex items-center justify-between">
+          <span id="receiptFilenameLabel" class="text-[11px] font-mono text-slate-300 truncate max-w-[200px]">receipt.jpg</span>
+          <div class="flex items-center space-x-1.5">
+            <button type="button" onclick="triggerCamera()" class="px-2.5 py-1 text-xs bg-surface-800/80 hover:bg-surface-700 text-white rounded-lg flex items-center space-x-1 border border-slate-600">
+              <i class="ph-bold ph-arrow-counter-clockwise"></i>
+              <span>Retake</span>
+            </button>
+            <button type="button" onclick="clearPhoto()" class="px-2.5 py-1 text-xs bg-red-950/80 hover:bg-red-900 text-red-200 rounded-lg flex items-center space-x-1 border border-red-800/60">
+              <i class="ph-bold ph-trash"></i>
+              <span>Remove</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. STORE NAME -->
+    <section class="bg-surface-850 border border-surface-800 rounded-2xl p-3.5 shadow-sm space-y-2">
+      <div class="flex items-center justify-between">
+        <label for="storeSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+          <span>2. Store Name</span>
+        </label>
+        <span class="text-[11px] text-brand-500 font-mono" id="storeCountIndicator">Alphabetical</span>
+      </div>
+
+      <div class="relative">
+        <select id="storeSelect" onchange="checkCustomStoreSelected(this)" class="w-full h-13 py-3.5 px-3.5 rounded-xl bg-surface-900 border border-surface-700 text-slate-100 text-base font-medium focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 appearance-none transition">
+          <!-- Populated dynamically via JS -->
+        </select>
+        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400">
+          <i class="ph-bold ph-caret-down text-lg"></i>
+        </div>
+      </div>
+
+      <!-- Quick Add Store inline trigger button -->
+      <div class="flex items-center justify-between pt-1">
+        <button type="button" onclick="promptAddNewStore()" class="text-xs text-brand-500 hover:text-brand-400 flex items-center space-x-1 font-medium py-1 px-1">
+          <i class="ph-bold ph-plus-circle text-base"></i>
+          <span>Add Custom Store</span>
+        </button>
+        <button type="button" onclick="sortStoresAlphabetically()" class="text-xs text-slate-400 hover:text-slate-300 flex items-center space-x-1 font-medium py-1 px-1">
+          <i class="ph-bold ph-sort-ascending text-base"></i>
+          <span>Sort A-Z</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. TYPE OF PURCHASE (Category) -->
+    <section class="bg-surface-850 border border-surface-800 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+      <div class="flex items-center justify-between">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+          <span>3. Purchase Category</span>
+        </label>
+        <button type="button" onclick="promptAddNewCategory()" class="text-[11px] text-brand-500 hover:underline flex items-center space-x-1">
+          <i class="ph-bold ph-plus"></i>
+          <span>New Category</span>
+        </button>
+      </div>
+
+      <!-- Category selection chips container -->
+      <div id="categoryChipContainer" class="grid grid-cols-3 gap-2">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- 4. AMOUNT (Total or Split Mode) -->
+    <section class="bg-surface-850 border border-surface-800 rounded-2xl p-3.5 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+          <span>4. Amount</span>
+        </label>
+
+        <!-- Segmented Mode Switcher -->
+        <div class="inline-flex rounded-lg bg-surface-900 p-0.5 border border-surface-700 text-xs">
+          <button type="button" id="modeSingleBtn" onclick="setAmountMode('single')" class="px-2.5 py-1 rounded-md bg-brand-600 text-slate-900 font-bold transition">Single Total</button>
+          <button type="button" id="modeSplitBtn" onclick="setAmountMode('split')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 transition">Split Lines</button>
+        </div>
+      </div>
+
+      <!-- Single Amount Input View -->
+      <div id="singleAmountBlock" class="space-y-1">
+        <div class="relative">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 font-bold text-xl">$</div>
+          <input type="number" id="singleAmountInput" step="0.01" min="0" placeholder="0.00" class="w-full h-14 pl-9 pr-4 rounded-xl bg-surface-900 border border-surface-700 text-2xl font-bold text-white focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 tracking-tight" inputmode="decimal">
+        </div>
+        <p class="text-[11px] text-slate-400">Total charge for this receipt transaction.</p>
+      </div>
+
+      <!-- Split Lines Container View -->
+      <div id="splitAmountBlock" class="hidden space-y-2.5">
+        <div id="splitItemsContainer" class="space-y-2">
+          <!-- Split line rows inserted dynamically -->
+        </div>
+
+        <button type="button" onclick="addSplitRow()" class="w-full py-2 border border-dashed border-surface-700 hover:border-slate-500 rounded-xl text-xs font-medium text-slate-300 flex items-center justify-center space-x-1.5 transition">
+          <i class="ph-bold ph-plus"></i>
+          <span>Add Another Split Line</span>
+        </button>
+
+        <div class="flex justify-between items-center pt-2 border-t border-surface-800 text-sm">
+          <span class="font-medium text-slate-400">Calculated Combined Total:</span>
+          <span id="splitTotalSum" class="font-mono font-bold text-base text-brand-500">$0.00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. DATE & TIME -->
+    <section class="bg-surface-850 border border-surface-800 rounded-2xl p-3.5 shadow-sm space-y-2">
+      <div class="flex items-center justify-between">
+        <label for="datetimeInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+          <span>5. Date & Time</span>
+        </label>
+        <button type="button" onclick="resetToCurrentTime()" class="text-[11px] text-brand-500 hover:text-brand-400 flex items-center space-x-1">
+          <i class="ph-bold ph-arrow-counter-clockwise"></i>
+          <span>Now</span>
+        </button>
+      </div>
+
+      <input type="datetime-local" id="datetimeInput" class="w-full h-12 px-3.5 rounded-xl bg-surface-900 border border-surface-700 text-slate-200 text-sm font-mono focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Action Footer -->
+  <footer class="fixed bottom-0 inset-x-0 z-30 bg-surface-900/95 backdrop-blur-lg border-t border-surface-800 p-3 max-w-md mx-auto">
+    <div class="flex space-x-2">
+      <button id="saveExpenseBtn" onclick="saveCurrentExpense()" class="flex-1 py-3.5 bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-slate-950 font-bold text-base rounded-xl shadow-lg shadow-brand-500/20 flex items-center justify-center space-x-2 transition">
+        <i class="ph-bold ph-check text-xl"></i>
+        <span>Save Expense</span>
+      </button>
+      <button type="button" onclick="resetForm()" title="Clear Form" class="px-3.5 py-3.5 bg-surface-800 hover:bg-surface-700 active:scale-95 text-slate-400 hover:text-slate-200 rounded-xl border border-surface-700 transition">
+        <i class="ph-bold ph-trash-simple text-xl"></i>
+      </button>
+    </div>
+  </footer>
+
+  <!-- History & Export Bottom Sheet / Modal -->
+  <div id="historyModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end transition-opacity duration-200">
+    <div class="bg-surface-850 border-t border-surface-700 rounded-t-3xl max-w-md w-full mx-auto max-h-[85vh] flex flex-col shadow-2xl">
+      
+      <!-- Drawer Header -->
+      <div class="p-4 border-b border-surface-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="ph-bold ph-list-dashes text-lg text-brand-500"></i>
+          <h2 class="text-base font-bold">Recorded Expenses</h2>
+        </div>
+        <button onclick="toggleHistoryModal(false)" class="p-1 rounded-full text-slate-400 hover:text-white">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Action Bar inside History -->
+      <div class="p-3 bg-surface-900/60 border-b border-surface-800 flex items-center justify-between space-x-2 text-xs">
+        <button onclick="exportCSV()" class="flex-1 py-2 px-3 rounded-lg bg-surface-800 hover:bg-surface-700 border border-surface-700 font-semibold flex items-center justify-center space-x-1.5 text-slate-200">
+          <i class="ph-bold ph-download-simple text-emerald-400"></i>
+          <span>Download Master CSV</span>
+        </button>
+        <button onclick="clearAllLogs()" class="py-2 px-3 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-900/50 font-medium text-red-300">
+          Clear All
+        </button>
+      </div>
+
+      <!-- Entries List Scrollable -->
+      <div id="expenseListContainer" class="p-4 space-y-3 overflow-y-auto flex-1">
+        <!-- Rendered items -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Obsidian Note Markdown Modal -->
+  <div id="markdownModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-surface-850 border border-surface-700 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-surface-800 pb-2">
+        <h3 class="font-bold text-sm flex items-center space-x-1.5 text-purple-400">
+          <i class="ph-bold ph-diamonds-four"></i>
+          <span>Obsidian Markdown Note</span>
+        </h3>
+        <button onclick="toggleMarkdownModal(false)" class="text-slate-400 hover:text-white">
+          <i class="ph-bold ph-x"></i>
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400">Copy this text straight into your Obsidian vault as a standalone note.</p>
+      <textarea id="markdownContentBox" readonly class="w-full h-44 p-2.5 rounded-lg bg-surface-900 font-mono text-xs text-slate-200 border border-surface-700 focus:outline-none resize-none"></textarea>
+      
+      <div class="flex space-x-2">
+        <button id="copyMdBtn" onclick="copyMarkdownText()" class="flex-1 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs rounded-lg flex items-center justify-center space-x-1.5">
+          <i class="ph-bold ph-copy"></i>
+          <span>Copy Note Text</span>
+        </button>
+        <button onclick="downloadMarkdownFile()" class="px-3 py-2 bg-surface-800 hover:bg-surface-700 border border-surface-700 text-xs font-medium rounded-lg text-slate-200">
+          Save .md
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom User Message Toast (No native alert() permitted) -->
+  <div id="toastNotification" class="fixed top-4 inset-x-0 mx-auto max-w-xs z-50 pointer-events-none transition-all duration-300 opacity-0 transform -translate-y-2">
+    <div class="bg-slate-800 text-slate-100 border border-slate-700 shadow-2xl px-3.5 py-2.5 rounded-xl text-xs flex items-center space-x-2.5">
+      <i id="toastIcon" class="ph-bold ph-check-circle text-brand-500 text-base"></i>
+      <span id="toastMessage" class="flex-1 font-medium">Notification message</span>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    /* Default initial stores and categories */
+    const DEFAULT_STORES = [
+      "Costco", "Target", "Walmart", "Home Depot", "Best Buy", "Whole Foods", 
+      "Trader Joe's", "Shell Oil", "Local Bakery", "Amazon"
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { id: "restaurant", name: "Restaurant", icon: "ph-fork-knife" },
+      { id: "grocery", name: "Grocery", icon: "ph-shopping-cart" },
+      { id: "hardware", name: "Hardware", icon: "ph-wrench" },
+      { id: "cds", name: "CDs / Music", icon: "ph-disc" },
+      { id: "hotel", name: "Hotel", icon: "ph-bed" },
+      { id: "beer", name: "Beer / Alcohol", icon: "ph-beer-bottle" },
+      { id: "fuel", name: "Fuel / Gas", icon: "ph-gas-pump" },
+      { id: "other", name: "Other", icon: "ph-tag" }
+    ];
+
+    // State
+    let stores = [];
+    let categories = [];
+    let expenses = [];
+    let currentPhotoBase64 = null;
+    let currentPhotoFilename = "";
+    let selectedCategory = "grocery";
+    let amountMode = "single"; // 'single' or 'split'
+    let currentMarkdownCache = "";
+    let currentMarkdownFilename = "";
+
+    // Application Initialization
+    window.onload = function() {
+      loadStorageData();
+      renderStoreDropdown();
+      renderCategoryChips();
+      resetToCurrentTime();
+      updateLogBadgeCount();
+      // Initialize with 2 default split rows
+      initSplitRows();
+    };
+
+    /* --- LocalStorage Management --- */
+    function loadStorageData() {
+      try {
+        const storedStores = localStorage.getItem('s26u_stores');
+        stores = storedStores ? JSON.parse(storedStores) : [...DEFAULT_STORES];
+        // Ensure standard alphabetized sort initially
+        stores.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+        const storedCategories = localStorage.getItem('s26u_categories');
+        categories = storedCategories ? JSON.parse(storedCategories) : [...DEFAULT_CATEGORIES];
+
+        const storedExpenses = localStorage.getItem('s26u_expenses');
+        expenses = storedExpenses ? JSON.parse(storedExpenses) : [];
+      } catch (err) {
+        console.error("Storage load error:", err);
+        stores = [...DEFAULT_STORES];
+        categories = [...DEFAULT_CATEGORIES];
+        expenses = [];
+      }
+    }
+
+    function saveStores() {
+      localStorage.setItem('s26u_stores', JSON.stringify(stores));
+    }
+
+    function saveCategories() {
+      localStorage.setItem('s26u_categories', JSON.stringify(categories));
+    }
+
+    function saveExpenses() {
+      localStorage.setItem('s26u_expenses', JSON.stringify(expenses));
+      updateLogBadgeCount();
+    }
+
+    /* --- Store Dropdown Logic --- */
+    function renderStoreDropdown(preferredSelection = null) {
+      const select = document.getElementById('storeSelect');
+      select.innerHTML = '';
+
+      // Default placeholder
+      const defaultOption = document.createElement('option');
+      defaultOption.value = "";
+      defaultOption.disabled = true;
+      defaultOption.selected = !preferredSelection;
+      defaultOption.textContent = "— Select Store —";
+      select.appendChild(defaultOption);
+
+      // Stores list
+      stores.forEach(store => {
+        const opt = document.createElement('option');
+        opt.value = store;
+        opt.textContent = store;
+        if (preferredSelection && store.toLowerCase() === preferredSelection.toLowerCase()) {
+          opt.selected = true;
+        }
+        select.appendChild(opt);
+      });
+
+      // Special option to add inline
+      const addOption = document.createElement('option');
+      addOption.value = "__ADD_NEW__";
+      addOption.textContent = "+ Add New Store...";
+      addOption.className = "text-brand-500 font-bold";
+      select.appendChild(addOption);
+
+      document.getElementById('storeCountIndicator').textContent = `${stores.length} Stores (A-Z)`;
+    }
+
+    function checkCustomStoreSelected(selectElement) {
+      if (selectElement.value === "__ADD_NEW__") {
+        promptAddNewStore();
+      }
+    }
+
+    function promptAddNewStore() {
+      const newName = window.prompt("Enter new store or merchant name:");
+      if (!newName || !newName.trim()) {
+        renderStoreDropdown();
+        return;
+      }
+      const cleanName = newName.trim();
+      if (!stores.some(s => s.toLowerCase() === cleanName.toLowerCase())) {
+        stores.push(cleanName);
+        sortStoresAlphabetically(cleanName);
+        showToast(`Added "${cleanName}" to stores.`);
+      } else {
+        renderStoreDropdown(cleanName);
+        showToast(`Store already exists.`);
+      }
+    }
+
+    function sortStoresAlphabetically(preferredSelect = null) {
+      stores.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      saveStores();
+      renderStoreDropdown(preferredSelect || document.getElementById('storeSelect').value);
+      showToast("Stores sorted alphabetically.");
+    }
+
+    /* --- Purchase Category Chips --- */
+    function renderCategoryChips() {
+      const container = document.getElementById('categoryChipContainer');
+      container.innerHTML = '';
+
+      categories.forEach(cat => {
+        const isSelected = cat.id === selectedCategory;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectCategory(cat.id);
+        btn.className = `p-2.5 rounded-xl border flex flex-col items-center justify-center space-y-1 transition text-center active:scale-95 ${
+          isSelected 
+            ? 'bg-brand-500/15 border-brand-500 text-brand-400 font-bold' 
+            : 'bg-surface-900 border-surface-700 text-slate-300 hover:border-slate-500'
+        }`;
+
+        btn.innerHTML = `
+          <i class="ph-bold ${cat.icon || 'ph-tag'} text-lg"></i>
+          <span class="text-[11px] truncate w-full leading-tight">${cat.name}</span>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function selectCategory(catId) {
+      selectedCategory = catId;
+      renderCategoryChips();
+    }
+
+    function promptAddNewCategory() {
+      const name = window.prompt("Enter new purchase category name (e.g., Electronics, Healthcare):");
+      if (!name || !name.trim()) return;
+
+      const cleanName = name.trim();
+      const id = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+      if (!categories.some(c => c.id === id)) {
+        categories.push({ id, name: cleanName, icon: 'ph-tag' });
+        saveCategories();
+        selectCategory(id);
+        showToast(`Added category "${cleanName}"`);
+      } else {
+        selectCategory(id);
+      }
+    }
+
+    /* --- Photo / Receipt Handling --- */
+    function triggerCamera() {
+      document.getElementById('cameraInput').click();
+    }
+
+    function handleReceiptSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        currentPhotoBase64 = event.target.result;
+        
+        // Build auto filename based on date and store
+        const store = document.getElementById('storeSelect').value || 'Store';
+        const dateStr = getFormattedTimestampForFilename();
+        currentPhotoFilename = `${dateStr}_${sanitizeFilename(store)}.jpg`;
+
+        // Update UI preview
+        document.getElementById('receiptPreviewImg').src = currentPhotoBase64;
+        document.getElementById('receiptFilenameLabel').textContent = currentPhotoFilename;
+        document.getElementById('photoPlaceholder').classList.add('hidden');
+        document.getElementById('photoPreviewContainer').classList.remove('hidden');
+        document.getElementById('photoStatusText').textContent = "Attached";
+        document.getElementById('photoStatusText').className = "text-[11px] text-brand-500 font-semibold";
+        showToast("Receipt photo attached.");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhoto() {
+      currentPhotoBase64 = null;
+      currentPhotoFilename = "";
+      document.getElementById('cameraInput').value = "";
+      document.getElementById('receiptPreviewImg').src = "";
+      document.getElementById('photoPlaceholder').classList.remove('hidden');
+      document.getElementById('photoPreviewContainer').classList.add('hidden');
+      document.getElementById('photoStatusText').textContent = "Optional";
+      document.getElementById('photoStatusText').className = "text-[11px] text-slate-500";
+    }
+
+    /* --- Amount Modes: Single vs Split --- */
+    function setAmountMode(mode) {
+      amountMode = mode;
+      const singleBtn = document.getElementById('modeSingleBtn');
+      const splitBtn = document.getElementById('modeSplitBtn');
+      const singleBlock = document.getElementById('singleAmountBlock');
+      const splitBlock = document.getElementById('splitAmountBlock');
+
+      if (mode === 'single') {
+        singleBtn.className = "px-2.5 py-1 rounded-md bg-brand-600 text-slate-900 font-bold transition";
+        splitBtn.className = "px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 transition";
+        singleBlock.classList.remove('hidden');
+        splitBlock.classList.add('hidden');
+      } else {
+        splitBtn.className = "px-2.5 py-1 rounded-md bg-brand-600 text-slate-900 font-bold transition";
+        singleBtn.className = "px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 transition";
+        singleBlock.classList.add('hidden');
+        splitBlock.classList.remove('hidden');
+        recalculateSplitTotal();
+      }
+    }
+
+    function initSplitRows() {
+      const container = document.getElementById('splitItemsContainer');
+      container.innerHTML = '';
+      addSplitRow("Grocery", "");
+      addSplitRow("Beer / Alcohol", "");
+    }
+
+    function addSplitRow(defaultCat = null, defaultAmount = "") {
+      const container = document.getElementById('splitItemsContainer');
+      const row = document.createElement('div');
+      row.className = "flex items-center space-x-2 split-row";
+
+      // Category selector for row
+      let optionsHtml = '';
+      categories.forEach(c => {
+        const isSel = (defaultCat && c.name.toLowerCase() === defaultCat.toLowerCase());
+        optionsHtml += `<option value="${c.name}" ${isSel ? 'selected' : ''}>${c.name}</option>`;
+      });
+
+      row.innerHTML = `
+        <select class="split-cat flex-1 h-11 px-2.5 rounded-lg bg-surface-900 border border-surface-700 text-xs text-slate-200 focus:outline-none focus:border-brand-500">
+          ${optionsHtml}
+        </select>
+        <div class="relative w-28">
+          <span class="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none text-slate-500 text-xs">$</span>
+          <input type="number" step="0.01" min="0" placeholder="0.00" value="${defaultAmount}" oninput="recalculateSplitTotal()" class="split-amt w-full h-11 pl-5 pr-2 rounded-lg bg-surface-900 border border-surface-700 text-sm font-mono text-white focus:outline-none focus:border-brand-500" inputmode="decimal">
+        </div>
+        <button type="button" onclick="removeSplitRow(this)" class="p-2 text-slate-500 hover:text-red-400">
+          <i class="ph-bold ph-trash text-base"></i>
+        </button>
+      `;
+
+      container.appendChild(row);
+      recalculateSplitTotal();
+    }
+
+    function removeSplitRow(btn) {
+      const rows = document.querySelectorAll('.split-row');
+      if (rows.length <= 1) {
+        showToast("At least one item is required in split mode.");
+        return;
+      }
+      btn.closest('.split-row').remove();
+      recalculateSplitTotal();
+    }
+
+    function recalculateSplitTotal() {
+      const inputs = document.querySelectorAll('.split-amt');
+      let sum = 0;
+      inputs.forEach(inp => {
+        const val = parseFloat(inp.value);
+        if (!isNaN(val)) sum += val;
+      });
+      document.getElementById('splitTotalSum').textContent = `$${sum.toFixed(2)}`;
+    }
+
+    /* --- Date & Time Helper --- */
+    function resetToCurrentTime() {
+      const now = new Date();
+      // Format as YYYY-MM-DDTHH:mm for datetime-local
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('datetimeInput').value = `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    function getFormattedTimestampForFilename() {
+      const raw = document.getElementById('datetimeInput').value;
+      const d = raw ? new Date(raw) : new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds() || 0).padStart(2, '0');
+      return `${y}${m}${day}_${hh}${mm}${ss}`;
+    }
+
+    function sanitizeFilename(str) {
+      return (str || 'store').replace(/[^a-zA-Z0-9_-]/g, '');
+    }
+
+    /* --- Save Expense Record --- */
+    function saveCurrentExpense() {
+      const storeVal = document.getElementById('storeSelect').value;
+      if (!storeVal || storeVal === "__ADD_NEW__") {
+        showToast("Please choose or add a Store Name.");
+        return;
+      }
+
+      const datetimeVal = document.getElementById('datetimeInput').value;
+      if (!datetimeVal) {
+        showToast("Please select a date and time.");
+        return;
+      }
+
+      let totalAmount = 0;
+      let splitDetails = [];
+
+      if (amountMode === 'single') {
+        const amtInput = document.getElementById('singleAmountInput');
+        totalAmount = parseFloat(amtInput.value);
+        if (isNaN(totalAmount) || totalAmount <= 0) {
+          showToast("Please enter a valid amount.");
+          return;
+        }
+      } else {
+        // Split Mode
+        const rows = document.querySelectorAll('.split-row');
+        rows.forEach(r => {
+          const cat = r.querySelector('.split-cat').value;
+          const amt = parseFloat(r.querySelector('.split-amt').value) || 0;
+          if (amt > 0) {
+            splitDetails.push({ category: cat, amount: amt });
+            totalAmount += amt;
+          }
+        });
+
+        if (splitDetails.length === 0 || totalAmount <= 0) {
+          showToast("Please enter amounts for your split items.");
+          return;
+        }
+      }
+
+      // Generate exact photo filename if photo was provided
+      let finalPhotoName = "";
+      if (currentPhotoBase64) {
+        const timeKey = getFormattedTimestampForFilename();
+        finalPhotoName = `${timeKey}_${sanitizeFilename(storeVal)}.jpg`;
+      }
+
+      // Get readable category name for single mode
+      const activeCategoryObj = categories.find(c => c.id === selectedCategory);
+      const categoryName = activeCategoryObj ? activeCategoryObj.name : "Other";
+
+      const record = {
+        id: "exp_" + Date.now(),
+        date: datetimeVal.replace('T', ' '),
+        store: storeVal,
+        category: (amountMode === 'single') ? categoryName : "Split / Multiple",
+        amountMode: amountMode,
+        amount: totalAmount.toFixed(2),
+        splitDetails: splitDetails,
+        receiptImage: currentPhotoBase64,
+        receiptFilename: finalPhotoName
+      };
+
+      expenses.unshift(record);
+      saveExpenses();
+
+      showToast(`Expense for ${storeVal} ($${record.amount}) saved!`);
+
+      // If receipt was attached, trigger browser download for the JPEG to keep it in local storage
+      if (record.receiptImage && record.receiptFilename) {
+        triggerImageDownload(record.receiptImage, record.receiptFilename);
+      }
+
+      // Reset form for next entry
+      resetForm();
+    }
+
+    function resetForm() {
+      clearPhoto();
+      document.getElementById('singleAmountInput').value = "";
+      setAmountMode('single');
+      initSplitRows();
+      resetToCurrentTime();
+      renderStoreDropdown();
+    }
+
+    function triggerImageDownload(base64Data, filename) {
+      const link = document.createElement('a');
+      link.href = base64Data;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    /* --- History Drawer & Obsidian Markdown --- */
+    function toggleHistoryModal(show) {
+      const modal = document.getElementById('historyModal');
+      if (show) {
+        renderHistoryList();
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('expenseListContainer');
+      container.innerHTML = '';
+
+      if (expenses.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-slate-500">
+            <i class="ph-bold ph-receipt-x text-3xl mb-2"></i>
+            <p class="text-xs">No recorded expenses yet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      expenses.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = "bg-surface-900 border border-surface-800 rounded-xl p-3 space-y-2 text-xs";
+
+        const hasPhoto = !!item.receiptImage;
+        const photoTag = hasPhoto 
+          ? `<span class="inline-flex items-center space-x-1 text-[10px] text-brand-400 bg-brand-500/10 px-1.5 py-0.5 rounded border border-brand-500/30">
+               <i class="ph-bold ph-camera"></i>
+               <span>${item.receiptFilename}</span>
+             </span>`
+          : '<span class="text-[10px] text-slate-500">No Receipt</span>';
+
+        let splitHtml = '';
+        if (item.amountMode === 'split' && item.splitDetails && item.splitDetails.length > 0) {
+          splitHtml = `
+            <div class="mt-1 pt-1 border-t border-surface-800 text-[11px] text-slate-400 space-y-0.5">
+              ${item.splitDetails.map(s => `<div class="flex justify-between"><span>• ${s.category}</span><span class="font-mono">$${s.amount.toFixed(2)}</span></div>`).join('')}
+            </div>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="font-bold text-sm text-slate-100">${item.store}</div>
+              <div class="text-[11px] text-slate-400">${item.date} • <span class="text-slate-300 font-medium">${item.category}</span></div>
+            </div>
+            <div class="text-right">
+              <div class="font-mono font-bold text-base text-brand-400">$${item.amount}</div>
+              ${photoTag}
+            </div>
+          </div>
+          ${splitHtml}
+          <div class="flex items-center justify-between pt-2 border-t border-surface-800/80">
+            <button onclick="openObsidianModal(${index})" class="text-purple-400 hover:text-purple-300 font-medium flex items-center space-x-1">
+              <i class="ph-bold ph-note-pencil"></i>
+              <span>Obsidian Note</span>
+            </button>
+            <div class="flex space-x-2">
+              ${hasPhoto ? `<button onclick="triggerImageDownload('${item.receiptImage}', '${item.receiptFilename}')" class="text-slate-400 hover:text-slate-200" title="Re-download Receipt"><i class="ph-bold ph-download-simple"></i></button>` : ''}
+              <button onclick="deleteExpense(${index})" class="text-slate-500 hover:text-red-400" title="Delete"><i class="ph-bold ph-trash"></i></button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function deleteExpense(index) {
+      if (confirm) {
+        expenses.splice(index, 1);
+        saveExpenses();
+        renderHistoryList();
+        showToast("Entry deleted.");
+      }
+    }
+
+    function clearAllLogs() {
+      if (expenses.length === 0) return;
+      expenses = [];
+      saveExpenses();
+      renderHistoryList();
+      showToast("All expense logs cleared.");
+    }
+
+    function updateLogBadgeCount() {
+      document.getElementById('logBadgeCount').textContent = expenses.length;
+    }
+
+    /* --- Export Master CSV --- */
+    function exportCSV() {
+      if (expenses.length === 0) {
+        showToast("No expenses to export.");
+        return;
+      }
+
+      // Headers for spreadsheet / Excel compatibility
+      let csvContent = "Date,Store,Category,Amount,Type_Mode,Split_Breakdown,Receipt_Filename\n";
+
+      expenses.forEach(e => {
+        const splitText = (e.splitDetails && e.splitDetails.length > 0)
+          ? `"${e.splitDetails.map(s => `${s.category}: $${s.amount}`).join(' | ')}"`
+          : '""';
+
+        const row = [
+          `"${e.date}"`,
+          `"${e.store.replace(/"/g, '""')}"`,
+          `"${e.category}"`,
+          e.amount,
+          `"${e.amountMode}"`,
+          splitText,
+          `"${e.receiptFilename || ''}"`
+        ];
+        csvContent += row.join(",") + "\n";
+      });
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `expenses_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast("Master CSV exported!");
+    }
+
+    /* --- Obsidian Markdown Generator --- */
+    function openObsidianModal(index) {
+      const exp = expenses[index];
+      if (!exp) return;
+
+      const receiptLink = exp.receiptFilename ? `![[${exp.receiptFilename}]]` : '_No receipt image attached_';
+      
+      let breakdownMd = '';
+      if (exp.amountMode === 'split' && exp.splitDetails) {
+        breakdownMd = `\n### Breakdown\n` + exp.splitDetails.map(s => `- **${s.category}:** $${s.amount.toFixed(2)}`).join('\n') + '\n';
+      }
+
+      // Frontmatter + Clean Markdown body
+      const md = `---
+type: expense
+store: "${exp.store}"
+category: "${exp.category}"
+amount: ${exp.amount}
+date: ${exp.date}
+receipt: "${exp.receiptFilename || ''}"
+tags:
+  - finance
+  - expense
+---
+
+# Expense: ${exp.store} - $${exp.amount}
+
+- **Date:** ${exp.date}
+- **Store:** ${exp.store}
+- **Category:** ${exp.category}
+- **Total:** $${exp.amount}
+${breakdownMd}
+### Receipt
+${receiptLink}
+`;
+
+      currentMarkdownCache = md;
+      const safeStore = sanitizeFilename(exp.store);
+      const safeDate = exp.date.replace(/[^0-9]/g, '_').slice(0, 15);
+      currentMarkdownFilename = `${safeDate}_${safeStore}.md`;
+
+      document.getElementById('markdownContentBox').value = md;
+      toggleMarkdownModal(true);
+    }
+
+    function toggleMarkdownModal(show) {
+      document.getElementById('markdownModal').classList.toggle('hidden', !show);
+    }
+
+    function copyMarkdownText() {
+      const box = document.getElementById('markdownContentBox');
+      box.select();
+      document.execCommand('copy');
+      
+      const copyBtn = document.getElementById('copyMdBtn');
+      copyBtn.innerHTML = '<i class="ph-bold ph-check"></i><span>Copied!</span>';
+      setTimeout(() => {
+        copyBtn.innerHTML = '<i class="ph-bold ph-copy"></i><span>Copy Note Text</span>';
+      }, 2000);
+      showToast("Copied note markdown to clipboard.");
+    }
+
+    function downloadMarkdownFile() {
+      const blob = new Blob([currentMarkdownCache], { type: 'text/markdown;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = currentMarkdownFilename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Saved ${currentMarkdownFilename}`);
+    }
+
+    /* --- Notification Toast --- */
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      
+      setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 2500);
+    }
+  </script>
+</body>
+</html>
